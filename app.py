@@ -7,54 +7,61 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 import google.generativeai as genai
 import os
-from dotenv import load_dotenv
 
-# Load API key
-load_dotenv()
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+# ── API KEY (works both locally and on Streamlit Cloud) ──
+try:
+    api_key = st.secrets["GEMINI_API_KEY"]
+except:
+    api_key = os.getenv("GEMINI_API_KEY", "")
 
-# Download NLTK data
+if api_key:
+    genai.configure(api_key=api_key)
+
 nltk.download('stopwords', quiet=True)
 nltk.download('wordnet', quiet=True)
 
-# Page config
 st.set_page_config(page_title="AI Resume Screener", page_icon="📄", layout="centered")
 
-# Custom CSS
 st.markdown("""
 <style>
-    .stApp { background-color: #0f1117; }
+    .stApp { background-color: #020008; }
     .stTextArea textarea {
-        background-color: #1e2130 !important;
-        color: #e5e7eb !important;
-        border: 1px solid #2d3150 !important;
-        border-radius: 10px !important;
+        background-color: rgba(0,0,0,0.5) !important;
+        color: rgba(0,255,200,0.7) !important;
+        border: 1px solid rgba(0,255,200,0.15) !important;
+        border-radius: 4px !important;
+        font-family: monospace !important;
     }
     .stButton button {
-        background: linear-gradient(90deg, #a855f7, #3b82f6) !important;
-        color: white !important;
-        border: none !important;
-        border-radius: 8px !important;
-        padding: 0.6rem 2rem !important;
-        font-weight: 600 !important;
         width: 100% !important;
+        background: transparent !important;
+        border: 1px solid #00ffe0 !important;
+        border-radius: 4px !important;
+        color: #00ffe0 !important;
+        font-weight: 600 !important;
+        letter-spacing: 0.1em !important;
+        text-transform: uppercase !important;
     }
+    .stButton button:hover {
+        background: rgba(0,255,200,0.05) !important;
+    }
+    #MainMenu, footer, header { visibility: hidden; }
 </style>
 """, unsafe_allow_html=True)
 
-# Title
 st.markdown("""
-<div style="text-align:center; padding: 1rem 0 2rem 0;">
-    <h1 style="font-size:2.5rem; font-weight:700; background: linear-gradient(90deg, #a855f7, #3b82f6); -webkit-background-clip:text; -webkit-text-fill-color:transparent; display:inline-block;">
-        📄 AI Resume Screener
-    </h1>
-    <p style="color:#9ca3af; font-size:1rem; margin-top:0.5rem;">
-        Paste your resume and job description to get your match score and AI feedback
-    </p>
+<div style="background:#020008; padding: 1rem 0 0.5rem 0;">
+  <p style="text-align:center; font-size:2rem; font-weight:700; color:#00ffe0;
+    text-shadow: 0 0 20px rgba(0,255,224,0.6); letter-spacing:0.05em; margin:0;">
+    AI Resume Screener
+  </p>
+  <p style="text-align:center; color:rgba(0,255,200,0.35); font-size:0.75rem;
+    letter-spacing:0.12em; text-transform:uppercase; margin-top:0.3rem;">
+    TF-IDF + Gemini 2.5 Flash
+  </p>
 </div>
 """, unsafe_allow_html=True)
 
-# Preprocessing function
 def preprocess(text):
     text = text.lower()
     text = re.sub(r'[^a-z\s]', '', text)
@@ -64,76 +71,85 @@ def preprocess(text):
     tokens = [lemmatizer.lemmatize(word) for word in tokens if word not in stop_words]
     return ' '.join(tokens)
 
-# Input fields
-resume_text = st.text_area("📋 Paste Your Resume Here", height=250)
-jd_text = st.text_area("💼 Paste Job Description Here", height=250)
+st.markdown('<p style="color:#00ffe0; font-size:0.72rem; letter-spacing:0.15em; text-transform:uppercase; margin-bottom:0.3rem;">// Resume Input</p>', unsafe_allow_html=True)
+resume_text = st.text_area("", height=200, key="resume", placeholder="Paste your resume here...")
 
-analyze_button = st.button("🔍 Analyze")
+st.markdown('<p style="color:#00ffe0; font-size:0.72rem; letter-spacing:0.15em; text-transform:uppercase; margin-bottom:0.3rem;">// Job Description</p>', unsafe_allow_html=True)
+jd_text = st.text_area("", height=200, key="jd", placeholder="Paste job description here...")
+
+analyze_button = st.button("Run Analysis")
 
 if analyze_button:
     if not resume_text or not jd_text:
         st.warning("Please paste both your resume and job description!")
     else:
-        # Preprocess
         processed_resume = preprocess(resume_text)
         processed_jd = preprocess(jd_text)
         processed_resume = processed_resume.replace('mysql', 'sql')
 
-        # TF-IDF + Cosine Similarity
         vectorizer = TfidfVectorizer()
         vectors = vectorizer.fit_transform([processed_resume, processed_jd])
         score = cosine_similarity(vectors[0], vectors[1])[0][0] * 100
 
-        # Display score
         st.markdown(f"""
-        <div style="background:#1e2130; border:1px solid #2d3150; border-radius:12px; padding:1.5rem; margin:1rem 0; text-align:center;">
-            <p style="color:#9ca3af; margin:0; font-size:0.9rem;">Match Score</p>
-            <h2 style="background: linear-gradient(90deg, #a855f7, #3b82f6); -webkit-background-clip:text; -webkit-text-fill-color:transparent; font-size:3rem; margin:0.3rem 0; display:inline-block;">
+        <div style="border:1px solid rgba(0,255,200,0.3); border-radius:4px; padding:1.5rem;
+            text-align:center; margin:1rem 0; background:rgba(0,255,200,0.03); position:relative;">
+            <div style="position:absolute; top:0; left:0; width:40px; height:2px; background:#00ffe0;"></div>
+            <p style="color:rgba(0,255,200,0.35); font-size:0.72rem; letter-spacing:0.12em;
+                text-transform:uppercase; margin:0 0 0.3rem 0;">Match Score</p>
+            <p style="font-size:3rem; font-weight:700; color:#00ffe0; font-family:monospace;
+                text-shadow: 0 0 20px rgba(0,255,224,0.8); margin:0; line-height:1.1;">
                 {score:.1f}%
-            </h2>
+            </p>
         </div>
         """, unsafe_allow_html=True)
 
-        # Keyword gap analysis
         junk_words = set(['experience', 'working', 'knowledge', 'ability', 'skill',
                          'strong', 'good', 'work', 'use', 'used', 'using', 'year',
                          'years', 'etc', 'also', 'well', 'plus', 'must', 'required'])
-
         resume_words = set(processed_resume.split())
         jd_words = set(processed_jd.split())
         missing = jd_words - resume_words - junk_words
         missing = [w for w in missing if len(w) > 3]
 
-        st.markdown("""
-        <div style="background:#1e2130; border:1px solid #2d3150; border-radius:12px; padding:1.5rem; margin:1rem 0;">
-            <h4 style="color:#a855f7; margin:0 0 0.8rem 0;">🔍 Missing Keywords</h4>
-        """, unsafe_allow_html=True)
-        st.write(", ".join(sorted(missing)) if missing else "No major keywords missing!")
-        st.markdown("</div>", unsafe_allow_html=True)
+        pills = " ".join([f'<span style="display:inline-block; background:transparent; border:1px solid rgba(0,255,200,0.3); color:rgba(0,255,200,0.7); border-radius:2px; padding:2px 8px; font-size:0.72rem; margin:3px; font-family:monospace;">{w}</span>' for w in sorted(missing)])
 
-        # Gemini AI Feedback
-        st.markdown("""
-        <div style="background:#1e2130; border:1px solid #2d3150; border-radius:12px; padding:1.5rem; margin:1rem 0;">
-            <h4 style="color:#3b82f6; margin:0 0 0.8rem 0;">🤖 AI Feedback</h4>
+        st.markdown(f"""
+        <div style="border:1px solid rgba(0,255,200,0.2); border-radius:4px; padding:1.2rem;
+            margin:1rem 0; background:rgba(0,255,200,0.03); position:relative;">
+            <div style="position:absolute; top:0; left:0; width:40px; height:2px; background:#00ffe0;"></div>
+            <p style="color:#00ffe0; font-size:0.72rem; letter-spacing:0.15em;
+                text-transform:uppercase; margin:0 0 0.8rem 0;">// Missing Keywords</p>
+            <div>{pills if missing else '<span style="color:rgba(0,255,200,0.5); font-family:monospace; font-size:0.82rem;">No major keywords missing</span>'}</div>
+        </div>
         """, unsafe_allow_html=True)
 
-        with st.spinner("Generating AI feedback..."):
-            model = genai.GenerativeModel("models/gemini-2.5-flash")
-            prompt = f"""
-            You are an expert HR consultant. Analyze this resume against the job description.
-            
-            Resume: {resume_text}
-            Job Description: {jd_text}
-            Match Score: {score:.2f}%
-            Missing Keywords: {', '.join(missing)}
-            
-            Give specific feedback on:
-            1. Key strengths of this resume for this role
-            2. Critical gaps that need to be addressed
-            3. Specific recommendations to improve the match score
-            Keep it concise and actionable.
-            """
-            response = model.generate_content(prompt)
-            st.write(response.text)
+        st.markdown("""
+        <div style="border:1px solid rgba(0,255,200,0.2); border-radius:4px; padding:1.2rem;
+            margin:1rem 0; background:rgba(0,255,200,0.03); position:relative;">
+            <div style="position:absolute; top:0; left:0; width:40px; height:2px; background:#00ffe0;"></div>
+            <p style="color:#00ffe0; font-size:0.72rem; letter-spacing:0.15em;
+                text-transform:uppercase; margin:0 0 0.8rem 0;">// AI Feedback</p>
+        """, unsafe_allow_html=True)
+
+        if not api_key:
+            st.error("No API key found. Add GEMINI_API_KEY to Streamlit Secrets.")
+        else:
+            with st.spinner("Generating AI feedback..."):
+                model = genai.GenerativeModel("models/gemini-2.5-flash")
+                prompt = f"""
+You are an expert HR consultant. Analyze this resume against the job description.
+Resume: {resume_text}
+Job Description: {jd_text}
+Match Score: {score:.2f}%
+Missing Keywords: {', '.join(missing)}
+Give specific feedback on:
+1. Key strengths of this resume for this role
+2. Critical gaps that need to be addressed
+3. Specific recommendations to improve the match score
+Keep it concise and actionable.
+"""
+                response = model.generate_content(prompt)
+                st.markdown(f'<p style="color:rgba(0,255,200,0.6); font-family:monospace; font-size:0.82rem; line-height:1.6;">{response.text}</p>', unsafe_allow_html=True)
 
         st.markdown("</div>", unsafe_allow_html=True)
